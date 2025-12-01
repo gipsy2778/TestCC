@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Playfair Cipher — Enkripsi / Dekripsi</title>
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1320; --accent:#7dd3fc; --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box;font-family:Inter,Segoe UI,Roboto,system-ui,-apple-system, "Helvetica Neue", Arial;}
+    body{
+      margin:0;
+      min-height:100vh;
+      background:
+        linear-gradient(180deg, rgba(13,18,28,0.9), rgba(3,8,15,0.9)),
+        radial-gradient(600px 400px at 10% 10%, rgba(34,197,94,0.06), transparent),
+        radial-gradient(500px 300px at 90% 80%, rgba(125,211,252,0.03), transparent);
+      color:#e6eef8;
+      padding:28px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    .container{
+      width:100%;
+      max-width:980px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:12px;
+      padding:20px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.7);
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    header{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+    header h1{font-size:20px;margin:0}
+    header p{margin:0;color:var(--muted);font-size:13px}
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap:18px;
+    }
+
+    .card{
+      background:var(--card);
+      padding:14px;
+      border-radius:10px;
+      border:1px solid var(--glass);
+    }
+
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], textarea, select{
+      width:100%;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid rgba(255,255,255,0.04);
+      background:rgba(255,255,255,0.02);
+      color:inherit;
+      font-size:14px;
+      resize:vertical;
+    }
+
+    textarea{min-height:120px}
+
+    .row{display:flex;gap:10px;align-items:center}
+    .btn{
+      background:linear-gradient(90deg,var(--accent),#38bdf8);
+      color:#022;
+      border:none;
+      padding:10px 14px;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:600;
+    }
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    .small{font-size:13px;padding:8px 10px}
+
+    .matrix{
+      display:grid;
+      grid-template-columns:repeat(5,1fr);
+      gap:6px;
+      margin-top:10px;
+    }
+    .cell{
+      background:rgba(255,255,255,0.03);
+      padding:12px;
+      text-align:center;
+      border-radius:6px;
+      font-weight:700;
+      letter-spacing:1px;
+    }
+
+    .output{
+      white-space:pre-wrap;
+      background:rgba(255,255,255,0.02);
+      padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);
+      min-height:80px;
+      color:#dff7ff;
+    }
+
+    footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
+    @media (max-width:900px){
+      .grid{grid-template-columns:1fr; }
+      .matrix{grid-template-columns:repeat(5,1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Playfair Cipher — Enkripsi / Dekripsi</h1>
+        <p>Masukkan keyword, teks, lalu pilih Enkripsi atau Dekripsi. I dan J digabung (I/J → I).</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: form -->
+      <div class="card">
+        <label>Keyword (contoh: PLAYFAIR)</label>
+        <input id="keyword" type="text" placeholder="Masukkan keyword..." value="PLAYFAIR" />
+
+        <div style="height:10px"></div>
+
+        <label>Mode</label>
+        <div style="display:flex;gap:10px;margin-bottom:10px">
+          <select id="mode">
+            <option value="encrypt">Enkripsi</option>
+            <option value="decrypt">Dekripsi</option>
+          </select>
+          <button class="btn small" id="processBtn">Proses</button>
+          <button class="btn ghost small" id="exampleBtn" title="Isi contoh">Contoh</button>
+        </div>
+
+        <label>Teks input</label>
+        <textarea id="inputText" placeholder="Masukkan teks untuk dienkripsi / didekripsi...">Hide the gold in the tree stump</textarea>
+
+        <div style="height:10px"></div>
+
+        <label>Opsi</label>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+          <label style="display:flex;gap:6px;align-items:center">
+            <input id="preserveNonAlpha" type="checkbox" /> <span style="font-size:13px;color:var(--muted)">Pertahankan non-huruf saat output</span>
+          </label>
+        </div>
+
+        <label>Hasil</label>
+        <div class="output" id="outputText"></div>
+
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn" id="copyBtn">Salin Hasil</button>
+          <button class="btn ghost" id="clearBtn">Bersihkan</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: preview matrix + info -->
+      <div>
+        <div class="card">
+          <label>Matrix 5×5 (I/J digabung)</label>
+          <div id="matrix" class="matrix" aria-hidden="true"></div>
+
+          <div style="height:12px"></div>
+
+          <label>Petunjuk singkat</label>
+          <div style="color:var(--muted);font-size:13px;line-height:1.45">
+            <ul style="margin:6px 0;padding-left:18px">
+              <li>Plaintext akan dipisah 2-2 huruf (digraph). Jika huruf ganda → sisipkan <code>X</code>.</li>
+              <li>Jika jumlah huruf ganjil → ditambahkan <code>X</code> di akhir.</li>
+              <li>Aturan enkripsi:
+                <ol style="margin:6px 0 0 18px">
+                  <li>Satu baris → geser ke kanan</li>
+                  <li>Satu kolom → geser ke bawah</li>
+                  <li>Jika membentuk persegi → tukar kolom (rectangle rule)</li>
+                </ol>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <label>Contoh singkat</label>
+          <div style="color:var(--muted);font-size:13px">
+            Keyword: <strong>PLAYFAIR</strong><br/>
+            Plain: <strong>HIDETH EGO... (contoh)</strong><br/>
+            Hasil: <strong>BM OD ZB XD NA BE KU DM UI XM MO UV IF</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      Dibuat untuk latihan — beri tahu aku jika mau tambahan (penanganan J terpisah, pilihan padding lain, dll).
+    </footer>
+  </div>
+
+  <script>
+    // ---------- Playfair implementation ----------
+    // Helpers
+    function sanitizeKey(k){
+      return k.toUpperCase().replace(/[^A-Z]/g,'').replace(/J/g,'I');
+    }
+
+    function generateMatrix(key){
+      const used = new Set();
+      const matrix = [];
+      const keySan = sanitizeKey(key);
+      for(const ch of keySan){
+        if(!used.has(ch) && ch !== 'J'){
+          matrix.push(ch);
+          used.add(ch);
+        }
+      }
+      // fill remaining letters A-Z excluding J
+      for(let i=0;i<26;i++){
+        const ch = String.fromCharCode(65 + i);
+        if(ch === 'J') continue;
+        if(!used.has(ch)){
+          matrix.push(ch);
+          used.add(ch);
+        }
+      }
+      // convert to 5x5
+      const grid = [];
+      for(let r=0;r<5;r++) grid.push(matrix.slice(r*5, r*5+5));
+      return grid;
+    }
+
+    function coordsOf(grid, ch){
+      // ch should already be uppercase and J->I handled
+      for(let r=0;r<5;r++){
+        for(let c=0;c<5;c++){
+          if(grid[r][c] === ch) return [r,c];
+        }
+      }
+      return null;
+    }
+
+    function preprocessPlaintext(s){
+      // remove non-letters, uppercase, J->I
+      const letters = s.toUpperCase().replace(/[^A-Z]/g,'').replace(/J/g,'I');
+      const pairs = [];
+      for(let i=0;i<letters.length;i++){
+        const a = letters[i];
+        let b = letters[i+1];
+        if(!b){
+          pairs.push(a + 'X'); // pad final
+          break;
+        }
+        if(a === b){
+          pairs.push(a + 'X');
+          // do not advance second letter; treat next loop from i+1
+        } else {
+          pairs.push(a + b);
+          i++; // skip next since used
+        }
+      }
+      return pairs;
+    }
+
+    function encryptPair(grid, pair){
+      let [a,b] = pair.split('');
+      const A = coordsOf(grid, a);
+      const B = coordsOf(grid, b);
+      if(!A || !B) return pair;
+      const [ra,ca] = A;
+      const [rb,cb] = B;
+      if(ra === rb){
+        // same row -> right
+        return grid[ra][(ca+1)%5] + grid[rb][(cb+1)%5];
+      } else if(ca === cb){
+        // same col -> down
+        return grid[(ra+1)%5][ca] + grid[(rb+1)%5][cb];
+      } else {
+        // rectangle swap cols
+        return grid[ra][cb] + grid[rb][ca];
+      }
+    }
+
+    function decryptPair(grid, pair){
+      let [a,b] = pair.split('');
+      const A = coordsOf(grid, a);
+      const B = coordsOf(grid, b);
+      if(!A || !B) return pair;
+      const [ra,ca] = A;
+      const [rb,cb] = B;
+      if(ra === rb){
+        // same row -> left
+        return grid[ra][(ca+4)%5] + grid[rb][(cb+4)%5];
+      } else if(ca === cb){
+        // same col -> up
+        return grid[(ra+4)%5][ca] + grid[(rb+4)%5][cb];
+      } else {
+        // rectangle swap cols
+        return grid[ra][cb] + grid[rb][ca];
+      }
+    }
+
+    function processPlayfair(keyword, input, mode, preserveNonAlpha=false){
+      if(!keyword || keyword.trim().length === 0) return {err:'Keyword kosong'};
+      const grid = generateMatrix(keyword);
+      // If preserving non-alpha, we need to map positions to re-insert them
+      let nonAlphaMap = [];
+      let lettersOnly = input;
+      if(preserveNonAlpha){
+        nonAlphaMap = [];
+        let letters = '';
+        for(let i=0;i<input.length;i++){
+          const ch = input[i];
+          if(/[A-Za-z]/.test(ch)){
+            letters += ch;
+          } else {
+            nonAlphaMap.push({pos: i, ch});
+          }
+        }
+        lettersOnly = letters;
+      }
+
+      if(mode === 'encrypt'){
+        const pairs = preprocessPlaintext(lettersOnly);
+        const outPairs = pairs.map(p => encryptPair(grid, p));
+        let cipher = outPairs.join('');
+        if(preserveNonAlpha){
+          // reinsert non-alpha characters at original positions
+          let res = '';
+          let li = 0;
+          for(let i=0;i<input.length;i++){
+            const na = nonAlphaMap.find(n => n.pos === i);
+            if(na){
+              res += na.ch;
+            } else {
+              res += cipher[li++] ?? '';
+            }
+          }
+          // if any leftovers, append
+          if(li < cipher.length) res += cipher.slice(li);
+          cipher = res;
+        }
+        return {grid, result: cipher};
+      } else {
+        // decrypt: remove non-letters if needed
+        const clean = lettersOnly.toUpperCase().replace(/[^A-Z]/g,'').replace(/J/g,'I');
+        // ensure even length
+        let cleaned = clean;
+        if(cleaned.length % 2 === 1) cleaned += 'X';
+        const pairs = [];
+        for(let i=0;i<cleaned.length;i+=2) pairs.push(cleaned[i]+cleaned[i+1]);
+        const outPairs = pairs.map(p => decryptPair(grid, p));
+        let plain = outPairs.join('');
+        if(preserveNonAlpha){
+          // reinsert non-alpha characters at original positions
+          let res = '';
+          let li = 0;
+          for(let i=0;i<input.length;i++){
+            const na = nonAlphaMap.find(n => n.pos === i);
+            if(na){
+              res += na.ch;
+            } else {
+              res += plain[li++] ?? '';
+            }
+          }
+          if(li < plain.length) res += plain.slice(li);
+          plain = res;
+        }
+        return {grid, result: plain};
+      }
+    }
+
+    // ---------- UI wiring ----------
+    const keywordEl = document.getElementById('keyword');
+    const inputEl = document.getElementById('inputText');
+    const outputEl = document.getElementById('outputText');
+    const matrixEl = document.getElementById('matrix');
+    const processBtn = document.getElementById('processBtn');
+    const modeEl = document.getElementById('mode');
+    const copyBtn = document.getElementById('copyBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const exampleBtn = document.getElementById('exampleBtn');
+    const preserveEl = document.getElementById('preserveNonAlpha');
+
+    function renderMatrix(grid){
+      matrixEl.innerHTML = '';
+      for(let r=0;r<5;r++){
+        for(let c=0;c<5;c++){
+          const d = document.createElement('div');
+          d.className = 'cell';
+          d.textContent = grid[r][c];
+          matrixEl.appendChild(d);
+        }
+      }
+    }
+
+    function doProcess(){
+      const kw = keywordEl.value || '';
+      const txt = inputEl.value || '';
+      const mode = modeEl.value;
+      const preserve = preserveEl.checked;
+      const res = processPlayfair(kw, txt, mode, preserve);
+      if(res.err){
+        outputEl.textContent = 'ERROR: ' + res.err;
+        matrixEl.innerHTML = '';
+      } else {
+        outputEl.textContent = res.result;
+        renderMatrix(res.grid);
+      }
+    }
+
+    processBtn.addEventListener('click', doProcess);
+    modeEl.addEventListener('change', doProcess);
+    keywordEl.addEventListener('input', () => {
+      // update matrix preview live
+      try{
+        const g = generateMatrix(keywordEl.value || 'PLAYFAIR');
+        renderMatrix(g);
+      }catch(e){}
+    });
+
+    exampleBtn.addEventListener('click', () => {
+      keywordEl.value = 'PLAYFAIR';
+      inputEl.value = 'Hide the gold in the tree stump';
+      modeEl.value = 'encrypt';
+      preserveEl.checked = false;
+      doProcess();
+    });
+
+    copyBtn.addEventListener('click', async () => {
+      const txt = outputEl.textContent || '';
+      try {
+        await navigator.clipboard.writeText(txt);
+        copyBtn.textContent = 'Tersalin ✓';
+        setTimeout(()=>copyBtn.textContent = 'Salin Hasil', 1200);
+      } catch {
+        alert('Gagal menyalin — browser tidak mengizinkan clipboard.');
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      inputEl.value = '';
+      outputEl.textContent = '';
+    });
+
+    // initial render
+    renderMatrix(generateMatrix(keywordEl.value || 'PLAYFAIR'));
+    doProcess();
+
+  </script>
+</body>
+</html>
